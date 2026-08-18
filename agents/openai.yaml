@@ -1,0 +1,4 @@
+interface:
+  display_name: "数学知识点 Canvas 定位系统"
+  short_description: "通过 Base 知识池和 Canvas 深度解析脚本精准检索考研数学知识点"
+  default_prompt: "帮我定位关于这个数学知识点的 Canvas 和解题思路："
