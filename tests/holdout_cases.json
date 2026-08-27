@@ -1,0 +1,62 @@
+[
+  {
+    "name": "determinant_row_operation_properties",
+    "query": "行列式交换两行要变号，一行加上另一行的倍数后行列式值不变",
+    "expected": ["【线性代数】联系：行列式：行列式性质"],
+    "max_rank": 2
+  },
+  {
+    "name": "confidence_interval_pivotal_quantity",
+    "query": "置信区间怎么求，利用枢轴量和分位数确定上下界",
+    "expected": ["【考研数学】概率论联系：参数估计与假设检验：置信区间"],
+    "max_rank": 2
+  },
+  {
+    "name": "geometric_distribution_first_success",
+    "query": "重复独立试验直到第一次成功，失败次数服从什么分布，概率怎么写",
+    "expected": ["【考研数学】概率论联系：一维随机变量和分布：几何分布"],
+    "max_rank": 3
+  },
+  {
+    "name": "integration_by_parts",
+    "query": "分部积分公式怎么用，u 和 dv 怎么选择，反复分部积分",
+    "expected": ["【考研数学】联系：一元积分计算：分布积分"],
+    "max_rank": 3
+  },
+  {
+    "name": "euler_ode",
+    "query": "欧拉微分方程 x^2 y'' 加 x y' 这种形式怎么化成常系数方程",
+    "expected": ["【微分方程】联系：高阶线性微分方程：欧拉方程", "【微分方程】联系：高阶线性微分方程：欧拉方程_v2"],
+    "max_rank": 2
+  },
+  {
+    "name": "lhopital_indeterminate_forms",
+    "query": "遇到 0/0 或无穷比无穷的未定式什么时候可以用洛必达法则",
+    "expected": ["【函数】联系：函数极限计算：洛必达法则"],
+    "max_rank": 2
+  },
+  {
+    "name": "eigenvalue_eigenvector_calculation",
+    "query": "先解特征方程 |λE-A|=0，再由 (A-λE)x=0 求特征向量",
+    "expected": ["【线性代数】联系：特征值和特征向量：求特征值和特征向量"],
+    "max_rank": 2
+  },
+  {
+    "name": "implicit_second_partial_derivative",
+    "query": "隐函数的二阶偏导数怎么计算，先求一阶偏导再继续求导",
+    "expected": ["【考研数学】联系：多元微分学基本概念：二阶偏导数隐函数计算"],
+    "max_rank": 2
+  },
+  {
+    "name": "marginal_density_independence",
+    "query": "由联合密度求边缘密度，再判断两个随机变量是否独立",
+    "expected": ["【考研数学】概率论联系：二维随机变量和分布：边缘密度函数和独立性"],
+    "max_rank": 2
+  },
+  {
+    "name": "power_series_convergence_interval",
+    "query": "幂级数先求收敛半径，再求收敛区间并单独检查两个端点",
+    "expected": ["【无穷级数】联系：幂级数收敛域", "【考研数学】联系：无穷级数：收敛区间"],
+    "max_rank": 3
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "name": "exact_block_cutline_intercepts",
+    "query": "[[【多元函数】综合：李林880第5单元基础解答第7题（难度4）#^5leds0|→ 切线与]]",
+    "expected": ["【考研数学】联系：一元微分方程：曲率和渐近线"],
+    "max_rank": 1
+  },
+  {
+    "name": "paraphrase_cutline_axis_intercepts",
+    "query": "切线在 x 轴、y 轴上的交点坐标，也就是两个截距怎么求",
+    "expected": ["【考研数学】联系：一元微分方程：曲率和渐近线"],
+    "max_rank": 2
+  },
+  {
+    "name": "lagrange_equal_constraint",
+    "query": "等式约束下求目标函数最大值最小值，构造拉格朗日函数",
+    "expected": ["【多元函数微分法则】联系：多元函数的极值和最值问题：闭合区间的边界极值点的计算"],
+    "max_rank": 2
+  },
+  {
+    "name": "partial_derivative_continuity_differentiability",
+    "query": "偏导数存在、偏导连续、可微之间是什么关系",
+    "expected": ["【考研数学】联系：多元微分学基本概念：偏导数连续可导关系"],
+    "max_rank": 2
+  },
+  {
+    "name": "adjugate_inverse_matrix",
+    "query": "伴随矩阵和逆矩阵有什么关系，A* 怎么算",
+    "expected": ["【线性代数】联系：矩阵的定义和转置可逆的求解：伴随矩阵"],
+    "max_rank": 2
+  },
+  {
+    "name": "covariance_independence",
+    "query": "协方差与独立之间的关系，Cov(X,Y) 如何判断",
+    "expected": ["【考研数学】概率论联系：数字特征：协方差"],
+    "max_rank": 3
+  },
+  {
+    "name": "first_order_homogeneous_ode",
+    "query": "一阶齐次微分方程怎么识别，出现 y/x 或 x/y 时怎么换元",
+    "expected": ["【考研数学】联系：一阶微分方程：一阶齐次微分方程"],
+    "max_rank": 2
+  },
+  {
+    "name": "bivariate_normal_distribution",
+    "query": "二维正态分布的性质和判别",
+    "expected": ["【考研数学】概率论联系：二维随机变量和分布：二维正态分布"],
+    "max_rank": 2
+  },
+  {
+    "name": "monotone_bounded_sequence_limit",
+    "query": "数列单调有界，结合数学归纳法证明并求极限",
+    "expected": ["【函数】联系：函数极限计算：单调有界性和数学归纳法"],
+    "max_rank": 2
+  },
+  {
+    "name": "symmetric_matrix_orthogonal_diagonalization",
+    "query": "实对称矩阵怎样正交相似对角化，具体流程",
+    "expected": ["【线性代数】联系：相似：实对称矩阵正交相似对角化具体流程。"],
+    "max_rank": 3
+  }
+]
