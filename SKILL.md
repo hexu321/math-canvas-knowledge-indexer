@@ -1,6 +1,7 @@
 ---
 name: math-canvas-knowledge-indexer
 description: 考研数学知识点精准定位与 Canvas 深度穿透检索系统。根据用户输入的数学知识点、题型特征或考点名称，通过 Base 知识池（今日复习.base）秒级过滤并锁定专属 Canvas，再通过 Canvas 深度解析脚本穿透提取内部真实思维模型、1-5 步背诵卡片、讲义小标题与关联母题。用于快速查找数学知识点、溯源 Canvas 画布和构建复习网络。
+disable-model-invocation: true
 ---
 
 # 考研数学知识点检索与 Canvas 深度穿透系统
