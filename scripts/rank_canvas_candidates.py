@@ -153,6 +153,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--view", default="普通canvas", help="Base view name. Default: 普通canvas")
     parser.add_argument("--vault", default="资料库", help="Obsidian vault root. Default: 资料库")
+    parser.add_argument("--domain", choices=("math", "circuit"), default="math",
+                        help="Control subject-specific query aliases; default preserves math behavior.")
     parser.add_argument(
         "--base-engine",
         choices=("python", "obsidian"),
@@ -353,7 +355,7 @@ def semantic_core_query(value: str) -> str:
     return core or value.strip()
 
 
-def build_query_variants(primary: str, explicit_expands: Iterable[str] = ()) -> list[QueryVariant]:
+def build_query_variants(primary: str, explicit_expands: Iterable[str] = (), *, domain: str = "math") -> list[QueryVariant]:
     variants: list[QueryVariant] = []
     seen: set[str] = set()
 
@@ -373,6 +375,11 @@ def build_query_variants(primary: str, explicit_expands: Iterable[str] = ()) -> 
         add(primary, 1.0, "primary")
     for value in explicit_expands:
         add(value, 0.78, "explicit")
+
+    # The circuit entrypoint supplies its own narrow domain vocabulary. Keep the
+    # math-only aliases and mathematical relationship expansions out of that pool.
+    if domain == "circuit":
+        return variants
 
     core_compact = re.sub(r"\s+", "", strip_markup(core))
     if (
@@ -1162,7 +1169,7 @@ def main() -> int:
         else:
             coarse_units.extend(structure_units(structure))
 
-    variants = build_query_variants(expanded_query, args.expand)
+    variants = build_query_variants(expanded_query, args.expand, domain=args.domain)
     router_hints = router_query_hints(semantic_core_query(expanded_query), routing_units)
     scoring_variants = [*variants, *router_hints]
     # Specificity boosts must stay anchored to the user's mathematical concept. Explicit
