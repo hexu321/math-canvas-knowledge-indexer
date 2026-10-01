@@ -58,5 +58,11 @@
     "query": "实对称矩阵怎样正交相似对角化，具体流程",
     "expected": ["【线性代数】联系：相似：实对称矩阵正交相似对角化具体流程。"],
     "max_rank": 3
+  },
+  {
+    "name": "line_projection_method_with_intent_wrapper",
+    "query": "直线在平面上的投影 解题方法和思路",
+    "expected": ["【考研数学】联系：多元函数积分学的预备知识：基础知识"],
+    "max_rank": 2
   }
 ]

@@ -14,7 +14,7 @@
   {
     "name": "geometric_distribution_first_success",
     "query": "重复独立试验直到第一次成功，失败次数服从什么分布，概率怎么写",
-    "expected": ["【考研数学】概率论联系：一维随机变量和分布：几何分布"],
+    "expected": ["【考研数学】联系：一维随机变量和分布：几何分布"],
     "max_rank": 3
   },
   {

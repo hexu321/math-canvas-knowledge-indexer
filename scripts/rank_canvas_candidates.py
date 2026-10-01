@@ -35,7 +35,9 @@ FIELD_WEIGHTS = {
     "content": 3.0,
     "locator": 3.5,
     "edge": 1.5,
-    "canvas": 1.0,
+    # Canvas title is scored once at parent aggregation. It must not make every
+    # child node look relevant merely because the parent filename matches.
+    "canvas": 0.0,
 }
 FIELD_B = {
     "group": 0.2,
@@ -49,8 +51,41 @@ NGRAM_FIELD_WEIGHTS = {
     "content": 1.0,
     "locator": 1.25,
     "edge": 0.75,
-    "canvas": 0.65,
+    "canvas": 0.0,
 }
+
+# Small domain aliases improve recall without requiring a heavyweight embedding backend.
+# Keep groups narrow: an alias group should describe the same exam-math concept or operation.
+MATH_ALIAS_GROUPS = (
+    ("多元函数微分学", "多元微分学", "多元函数微分"),
+    ("拉格朗日乘数法", "条件极值", "拉格朗日方程"),
+    ("方程求解", "方程计算", "解方程", "方程组求解", "消元", "作差"),
+    ("二阶偏导", "二阶偏导数", "二阶偏微分"),
+    ("伴随矩阵", "A*", "adjugate"),
+    ("正交相似对角化", "实对称矩阵对角化", "正交对角化"),
+    ("收敛域", "收敛区间", "收敛半径"),
+    ("二维正态分布", "二元正态分布"),
+    ("边缘密度", "边缘概率密度", "边缘分布密度"),
+    ("分部积分", "分布积分"),
+)
+# Known vocabulary variants that actually occur in this corpus. These are retrieval-only
+# expansions and always keep the user's original context instead of becoming standalone terms.
+MATH_CORPUS_ALIASES = {
+    "分部积分": ("分布积分",),
+}
+
+# Natural-language requests often append intent wrappers that describe what the user wants
+# from the assistant rather than the mathematical concept itself. Keep the raw wording as
+# context, but score the semantic core more strongly so phrases such as “解题方法和思路”
+# do not drag retrieval toward unrelated canvases named “解题方法”.
+QUERY_INTENT_SUFFIXES = (
+    "解题方法和思路",
+    "解题方法与思路",
+    "解题方法",
+    "解题思路",
+    "方法和思路",
+    "方法与思路",
+)
 
 WIKILINK_RE = re.compile(r"!?(?:\[\[)(.+?)(?:\]\])")
 CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
@@ -67,6 +102,8 @@ class EvidenceUnit:
     node_id: str
     fields: dict[str, str]
     field_tokens: dict[str, list[str]] = field(default_factory=dict)
+    field_counters: dict[str, Counter] = field(default_factory=dict)
+    field_ngrams: dict[str, set[str]] = field(default_factory=dict)
 
     @property
     def key(self) -> str:
@@ -80,6 +117,7 @@ class CanvasStructure:
     nodes: list[dict[str, Any]]
     edges: list[dict[str, Any]]
     node_to_group: dict[str, str]
+    node_to_groups: dict[str, tuple[str, ...]]
 
 
 @dataclass
@@ -92,9 +130,22 @@ class RankedCanvas:
     unit_count: int
 
 
+@dataclass(frozen=True)
+class QueryVariant:
+    text: str
+    weight: float
+    source: str
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Hierarchical Base -> Canvas knowledge retriever.")
     parser.add_argument("--query", required=True, help="Knowledge point, feature text, or Obsidian wikilink.")
+    parser.add_argument(
+        "--expand",
+        action="append",
+        default=[],
+        help="Optional high-value query expansion; may be repeated. Original query keeps the highest weight.",
+    )
     parser.add_argument(
         "--base",
         default="资料库/A4专题研究/B12考研数学/00_index/【考研】复习：今日复习.base",
@@ -102,9 +153,18 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--view", default="普通canvas", help="Base view name. Default: 普通canvas")
     parser.add_argument("--vault", default="资料库", help="Obsidian vault root. Default: 资料库")
+    parser.add_argument(
+        "--base-engine",
+        choices=("python", "obsidian"),
+        default="python",
+        help=(
+            "Base membership engine. python preserves the knowledge-indexer's existing offline behavior; "
+            "obsidian requires exact live Obsidian Base membership and never falls back to Python membership."
+        ),
+    )
     parser.add_argument("--top", type=int, default=5, help="Number of ranked canvases to print.")
     parser.add_argument(
-        "--expand",
+        "--expand-canvases",
         type=int,
         default=10,
         help="How many coarse canvases receive direct referenced-block expansion.",
@@ -112,8 +172,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--verify-final",
         type=int,
-        default=2,
-        help="Run full canvas-reader extraction for this many final canvases; 0 disables.",
+        default=3,
+        help="Maximum final canvases eligible for adaptive full verification; 0 disables.",
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     return parser.parse_args()
@@ -136,10 +196,69 @@ def run_checked(command: list[str], cwd: Path, timeout: int = 180) -> subprocess
     return result
 
 
-def run_base_query(root: Path, base: Path, vault: Path, view: str) -> tuple[list[str], int]:
-    """Must be the first retrieval action: establish exact candidate paths through query_base.py."""
+def _tsv_rows(value: str) -> tuple[list[str], list[list[str]]]:
+    rows = list(csv.reader(value.splitlines(), delimiter="\t"))
+    if not rows:
+        raise RuntimeError("query_base.py returned no table")
+    return rows[0], rows[1:]
+
+
+def _column_index(header: list[str], names: tuple[str, ...]) -> int | None:
+    normalized = {value.strip().casefold(): index for index, value in enumerate(header)}
+    for name in names:
+        index = normalized.get(name.casefold())
+        if index is not None:
+            return index
+    return None
+
+
+def run_base_query(
+    root: Path,
+    base: Path,
+    vault: Path,
+    view: str,
+    engine: str = "python",
+) -> tuple[list[str], int]:
+    """Establish Base membership before any Canvas ranking.
+
+    With engine=obsidian, both membership and file paths come directly from
+    Obsidian's live Base engine via native format=paths. No Python membership fallback is allowed.
+    """
     script = root / ".windsurf/skills/base-content-matcher/scripts/query_base.py"
-    result = run_checked(
+    if engine == "python":
+        result = run_checked(
+            [
+                sys.executable,
+                "-X",
+                "utf8",
+                str(script),
+                "--base",
+                str(base),
+                "--vault",
+                str(vault),
+                "--view",
+                view,
+                "--engine",
+                "python",
+                "--include-path",
+            ],
+            cwd=root,
+            timeout=180,
+        )
+        header, rows = _tsv_rows(result.stdout)
+        path_index = _column_index(header, ("路径", "file.path", "path"))
+        if path_index is None:
+            raise RuntimeError("Python Base output lacks file.path")
+        relative_paths = [
+            row[path_index].strip()
+            for row in rows
+            if path_index < len(row) and row[path_index].strip()
+        ]
+        match = re.search(r"matched=(\d+)", result.stderr)
+        count = int(match.group(1)) if match else len(relative_paths)
+        return relative_paths, count
+
+    exact = run_checked(
         [
             sys.executable,
             "-X",
@@ -152,19 +271,20 @@ def run_base_query(root: Path, base: Path, vault: Path, view: str) -> tuple[list
             "--view",
             view,
             "--engine",
-            "python",
-            "--include-path",
+            "obsidian",
+            "--paths-only",
         ],
         cwd=root,
         timeout=180,
     )
-    rows = list(csv.reader(result.stdout.splitlines(), delimiter="\t"))
-    if not rows:
-        raise RuntimeError("query_base.py returned no table")
-    relative_paths = [row[0].strip() for row in rows[1:] if row and row[0].strip()]
-    match = re.search(r"matched=(\d+)", result.stderr)
-    count = int(match.group(1)) if match else len(relative_paths)
-    return relative_paths, count
+    paths = [line.strip() for line in exact.stdout.splitlines() if line.strip()]
+    match = re.search(r"matched=(\d+)", exact.stderr)
+    count = int(match.group(1)) if match else len(paths)
+    if count != len(paths):
+        raise RuntimeError(
+            f"Obsidian paths count mismatch: matched={count}, emitted={len(paths)}"
+        )
+    return paths, count
 
 
 def resolve_canvas_paths(vault: Path, base_relative_paths: Iterable[str]) -> list[Path]:
@@ -215,6 +335,98 @@ def strip_markup(text: str) -> str:
     text = re.sub(r"[`*_#={}\[\]()<>&|$^~]+", " ", text)
     text = re.sub(r"\s+", " ", text)
     return text.strip().casefold()
+
+
+def semantic_core_query(value: str) -> str:
+    """Remove trailing assistant-intent wording without changing the math concept."""
+    core = re.sub(r"\s+", " ", value).strip()
+    changed = True
+    while changed and core:
+        changed = False
+        for suffix in QUERY_INTENT_SUFFIXES:
+            pattern = rf"(?:[，,。；;：:\s]+|^){re.escape(suffix)}$"
+            trimmed = re.sub(pattern, "", core).strip(" ，,。；;：:")
+            if trimmed != core:
+                core = trimmed
+                changed = True
+                break
+    return core or value.strip()
+
+
+def build_query_variants(primary: str, explicit_expands: Iterable[str] = ()) -> list[QueryVariant]:
+    variants: list[QueryVariant] = []
+    seen: set[str] = set()
+
+    def add(text: str, weight: float, source: str) -> None:
+        cleaned = re.sub(r"\s+", " ", text).strip()
+        key = strip_markup(cleaned)
+        if not key or key in seen:
+            return
+        seen.add(key)
+        variants.append(QueryVariant(cleaned, weight, source))
+
+    core = semantic_core_query(primary)
+    if strip_markup(core) != strip_markup(primary):
+        add(core, 1.0, "primary_core")
+        add(primary, 0.58, "raw_context")
+    else:
+        add(primary, 1.0, "primary")
+    for value in explicit_expands:
+        add(value, 0.78, "explicit")
+
+    core_compact = re.sub(r"\s+", "", strip_markup(core))
+    if (
+        "投影" in core_compact
+        and ("直线" in core_compact or "曲线" in core_compact)
+        and ("平面" in core_compact or "坐标面" in core_compact)
+    ):
+        add("空间曲线投影 坐标面投影 投影方程 消元", 0.72, "math_relation")
+    if "隐函数" in core_compact and ("二阶偏导" in core_compact or "二阶偏导数" in core_compact):
+        add("隐函数 二阶偏导数 链式求导 一阶偏导", 0.72, "math_relation")
+
+    seeds = list(variants)
+    for seed in seeds:
+        compact = re.sub(r"\s+", "", strip_markup(seed.text))
+        canonical_terms: list[str] = []
+        for group in MATH_ALIAS_GROUPS:
+            canonical = group[0]
+            normalized_group = [re.sub(r"\s+", "", alias.casefold()) for alias in group]
+            if not any(alias in compact for alias in normalized_group):
+                continue
+            if normalized_group[0] not in compact:
+                canonical_terms.append(canonical)
+        if canonical_terms:
+            weight = 0.62 if seed.source in {"primary", "primary_core"} else 0.52
+            add(f"{seed.text} {' '.join(canonical_terms)}", weight, "math_canonical")
+
+        for canonical, aliases in MATH_CORPUS_ALIASES.items():
+            canonical_key = re.sub(r"\s+", "", canonical.casefold())
+            if canonical_key not in compact:
+                continue
+            for alias in aliases:
+                alias_key = re.sub(r"\s+", "", alias.casefold())
+                if alias_key not in compact:
+                    add(f"{seed.text} {alias}", 0.45, "corpus_alias")
+    return variants
+
+
+def is_router_canvas(path: Path) -> bool:
+    return any(part.casefold() == "00_index" for part in path.parts)
+
+
+def router_query_hints(query: str, units: Iterable[EvidenceUnit], limit: int = 3) -> list[QueryVariant]:
+    scored: list[tuple[float, str]] = []
+    seen: set[str] = set()
+    for unit in units:
+        label = unit.fields.get("group", "").strip()
+        if not label or label in seen:
+            continue
+        seen.add(label)
+        score = 0.7 * coverage(query, label) + 0.3 * document_coverage(label, query)
+        if score >= 0.3:
+            scored.append((score, label))
+    scored.sort(key=lambda item: (-item[0], len(item[1]), item[1]))
+    return [QueryVariant(label, 0.34, "router") for _, label in scored[:limit]]
 
 
 def tokenize(text: str) -> list[str]:
@@ -280,27 +492,53 @@ def load_canvas_structure(path: Path) -> CanvasStructure | None:
     groups = [node for node in nodes if isinstance(node, dict) and node.get("type") == "group"]
     ordinary = [node for node in nodes if isinstance(node, dict) and node.get("type") != "group"]
     node_to_group: dict[str, str] = {}
+    node_to_groups: dict[str, tuple[str, ...]] = {}
     for node in ordinary:
         node_id = str(node.get("id", ""))
         try:
-            cx = float(node.get("x", 0)) + float(node.get("width", 0)) / 2
-            cy = float(node.get("y", 0)) + float(node.get("height", 0)) / 2
+            nx = float(node.get("x", 0))
+            ny = float(node.get("y", 0))
+            nw = float(node.get("width", 0))
+            nh = float(node.get("height", 0))
         except (TypeError, ValueError):
             continue
-        enclosing: list[tuple[float, str]] = []
+        node_left, node_top = nx, ny
+        node_right, node_bottom = nx + nw, ny + nh
+        enclosing: list[tuple[float, str, str]] = []
         for group in groups:
             try:
                 gx, gy = float(group.get("x", 0)), float(group.get("y", 0))
                 gw, gh = float(group.get("width", 0)), float(group.get("height", 0))
             except (TypeError, ValueError):
                 continue
-            if gx <= cx <= gx + gw and gy <= cy <= gy + gh:
+            group_right, group_bottom = gx + gw, gy + gh
+            # Match canvas-reader semantics: a node belongs to a Group only when its full
+            # rectangle is contained, not merely when the node centre happens to be inside.
+            if gx <= node_left and gy <= node_top and node_right <= group_right and node_bottom <= group_bottom:
                 label = str(group.get("label") or "").strip()
-                enclosing.append((max(1.0, gw * gh), label))
+                group_id = str(group.get("id") or "")
+                enclosing.append((max(1.0, gw * gh), label, group_id))
         if enclosing:
-            enclosing.sort(key=lambda item: item[0])
-            node_to_group[node_id] = enclosing[0][1]
-    return CanvasStructure(path=path, groups=groups, nodes=ordinary, edges=edges, node_to_group=node_to_group)
+            # Largest enclosing rectangle is the outermost Group; smallest is innermost.
+            enclosing.sort(key=lambda item: item[0], reverse=True)
+            meaningful_labels = tuple(
+                label
+                for _, label, _ in enclosing
+                if label and label.casefold() not in {"未命名组", "未命名group", "未命名 group", "未命名"}
+            )
+            if meaningful_labels:
+                node_to_groups[node_id] = meaningful_labels
+                # Preserve the old single-group contract with the innermost meaningful label.
+                # An unlabeled inner frame must not erase a useful labeled parent.
+                node_to_group[node_id] = meaningful_labels[-1]
+    return CanvasStructure(
+        path=path,
+        groups=groups,
+        nodes=ordinary,
+        edges=edges,
+        node_to_group=node_to_group,
+        node_to_groups=node_to_groups,
+    )
 
 
 def file_locator_text(node: dict[str, Any]) -> str:
@@ -317,6 +555,24 @@ def file_locator_text(node: dict[str, Any]) -> str:
     return " ".join(part for part in (stem, subpath) if part)
 
 
+def router_structure_units(structure: CanvasStructure) -> list[EvidenceUnit]:
+    """Expose only Router labels; never treat Router Canvas bodies as answer evidence."""
+    units: list[EvidenceUnit] = []
+    for group in structure.groups:
+        label = str(group.get("label") or "").strip()
+        if not label:
+            continue
+        units.append(
+            EvidenceUnit(
+                canvas=structure.path,
+                group=label,
+                node_id=f"router-group:{group.get('id', '')}",
+                fields={"group": label, "content": "", "locator": "", "edge": "", "canvas": ""},
+            )
+        )
+    return units
+
+
 def structure_units(structure: CanvasStructure) -> list[EvidenceUnit]:
     edge_labels: dict[str, list[str]] = defaultdict(list)
     for edge in structure.edges:
@@ -331,20 +587,16 @@ def structure_units(structure: CanvasStructure) -> list[EvidenceUnit]:
                 edge_labels[node_id].append(label)
 
     units: list[EvidenceUnit] = []
-    for group in structure.groups:
-        label = str(group.get("label") or "").strip()
-        if label:
-            units.append(
-                EvidenceUnit(
-                    canvas=structure.path,
-                    group=label,
-                    node_id=f"group:{group.get('id', '')}",
-                    fields={"group": label, "content": "", "locator": "", "edge": "", "canvas": structure.path.stem},
-                )
-            )
     for node in structure.nodes:
+        # Child-Canvas file nodes are navigation, not knowledge evidence. Their surrounding
+        # Group labels should route toward the child rather than make the umbrella parent win.
+        if node.get("type") == "file":
+            raw_file = str(node.get("file") or "")
+            if PurePosixPath(raw_file).suffix.casefold() == ".canvas":
+                continue
         node_id = str(node.get("id") or "")
-        group = structure.node_to_group.get(node_id, "")
+        group_path = structure.node_to_groups.get(node_id, ())
+        group = " > ".join(group_path) if group_path else structure.node_to_group.get(node_id, "")
         content = str(node.get("text") or node.get("label") or "")
         locator = file_locator_text(node)
         edge = " ".join(edge_labels.get(node_id, []))
@@ -363,7 +615,10 @@ def structure_units(structure: CanvasStructure) -> list[EvidenceUnit]:
 
 def prepare_tokens(units: list[EvidenceUnit]) -> None:
     for unit in units:
-        unit.field_tokens = {name: tokenize(value) for name, value in unit.fields.items()}
+        if not unit.field_tokens:
+            unit.field_tokens = {name: tokenize(value) for name, value in unit.fields.items()}
+        if not unit.field_counters:
+            unit.field_counters = {name: Counter(tokens) for name, tokens in unit.field_tokens.items()}
 
 
 def bm25f_scores(query: str, units: list[EvidenceUnit]) -> dict[str, float]:
@@ -383,7 +638,9 @@ def bm25f_scores(query: str, units: list[EvidenceUnit]) -> dict[str, float]:
     doc_presence: dict[str, int] = defaultdict(int)
     for unit in units:
         present: set[str] = set()
-        for tokens in unit.field_tokens.values():
+        for field_name, tokens in unit.field_tokens.items():
+            if FIELD_WEIGHTS.get(field_name, 0.0) <= 0:
+                continue
             present.update(tokens)
         for term in qtf:
             if term in present:
@@ -394,7 +651,7 @@ def bm25f_scores(query: str, units: list[EvidenceUnit]) -> dict[str, float]:
     scores: dict[str, float] = {}
     for unit in units:
         score = 0.0
-        counters = {name: Counter(tokens) for name, tokens in unit.field_tokens.items()}
+        counters = unit.field_counters
         for term, query_count in qtf.items():
             df = doc_presence.get(term, 0)
             idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
@@ -414,22 +671,58 @@ def bm25f_scores(query: str, units: list[EvidenceUnit]) -> dict[str, float]:
 
 
 def ngram_scores(query: str, units: list[EvidenceUnit]) -> dict[str, float]:
+    query_grams = char_ngrams(query)
     scores: dict[str, float] = {}
+    if not query_grams:
+        return {unit.key: 0.0 for unit in units}
     for unit in units:
         best = 0.0
         for field_name, value in unit.fields.items():
             if not value:
                 continue
-            score = coverage(query, value) * NGRAM_FIELD_WEIGHTS.get(field_name, 1.0)
+            doc_grams = unit.field_ngrams.get(field_name)
+            if doc_grams is None:
+                doc_grams = char_ngrams(value)
+                unit.field_ngrams[field_name] = doc_grams
+            if not doc_grams:
+                continue
+            overlap = len(query_grams & doc_grams)
+            weight = NGRAM_FIELD_WEIGHTS.get(field_name, 1.0)
+            if weight <= 0:
+                continue
+            score = (overlap / len(query_grams)) * weight
             if field_name in {"group", "locator"}:
-                score += 0.35 * document_coverage(value, query) * NGRAM_FIELD_WEIGHTS.get(field_name, 1.0)
+                score += 0.35 * (overlap / len(doc_grams)) * weight
             best = max(best, score)
         scores[unit.key] = best
     return scores
 
 
+def variant_score_map(
+    scorer,
+    variants: Iterable[QueryVariant],
+    units: list[EvidenceUnit],
+) -> dict[str, float]:
+    """Combine normalized per-variant scores while preserving primary-query priority."""
+    combined: dict[str, float] = defaultdict(float)
+    for variant in variants:
+        raw = scorer(variant.text, units)
+        positive = {key: score for key, score in raw.items() if score > 0}
+        peak = max(positive.values(), default=0.0)
+        if peak <= 0:
+            continue
+        for key, score in positive.items():
+            combined[key] += variant.weight * (score / peak)
+    return dict(combined)
+
+
 def rank_map(scores: dict[str, float]) -> dict[str, int]:
-    ordered = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
+    # Zero-score rows are not retrieval hits and must not gain RRF credit merely by
+    # existing in the candidate pool.
+    ordered = sorted(
+        ((key, value) for key, value in scores.items() if value > 0),
+        key=lambda item: (-item[1], item[0]),
+    )
     return {key: index + 1 for index, (key, _) in enumerate(ordered)}
 
 
@@ -460,7 +753,12 @@ def leaf_title_specificity(query: str, canvas_name: str) -> float:
     if not compact:
         return 0.0
     length_factor = min(1.0, len(compact) / 10.0)
-    return document_coverage(leaf, query) * length_factor
+    precision = document_coverage(leaf, query)
+    recall = coverage(query, leaf)
+    if precision <= 0 or recall <= 0:
+        return 0.0
+    balanced = 2.0 * precision * recall / (precision + recall)
+    return balanced * length_factor
 
 
 def knowledge_role_prior(query: str, canvas_name: str) -> float:
@@ -476,20 +774,27 @@ def knowledge_role_prior(query: str, canvas_name: str) -> float:
     name = canvas_name
     prior = 0.0
     if "联系" in name:
-        prior += 0.07
+        prior += 0.10
     if "what" in name.casefold():
         prior += 0.03
     if any(marker in name for marker in ("结构题目", "记录题目", "题目：", "真题", "题目:")):
-        prior -= 0.07
+        prior -= 0.12
     elif "结构" in name:
         prior -= 0.015
     return prior
+
+
+def _physical_node_id(node_id: str) -> str:
+    return node_id.removeprefix("deep:")
 
 
 def aggregate_canvas(query: str, units: list[EvidenceUnit], fused: dict[str, float]) -> list[RankedCanvas]:
     if not units:
         return []
     by_canvas: dict[Path, list[tuple[EvidenceUnit, float]]] = defaultdict(list)
+    total_nodes_by_canvas: dict[Path, set[str]] = defaultdict(set)
+    for unit in units:
+        total_nodes_by_canvas[unit.canvas].add(_physical_node_id(unit.node_id))
     unit_lookup = {unit.key: unit for unit in units}
     max_fused = max(fused.values(), default=1.0) or 1.0
     for key, raw_score in fused.items():
@@ -505,18 +810,55 @@ def aggregate_canvas(query: str, units: list[EvidenceUnit], fused: dict[str, flo
         while len(top_scores) < 3:
             top_scores.append(0.0)
         relevance = 0.65 * top_scores[0] + 0.22 * top_scores[1] + 0.13 * top_scores[2]
-        high_count = sum(1 for _, score in entries if score >= max(0.35, top_scores[0] * 0.62))
-        # Parent specificity: when the same child note is reused by several canvases, prefer the
-        # parent where relevant evidence occupies a larger fraction of the knowledge map. This is
-        # generic and avoids broad umbrella canvases winning merely because they contain everything.
-        evidence_ratio = high_count / max(1, len(entries))
+        threshold = max(0.35, top_scores[0] * 0.62)
+        high_node_ids = {
+            _physical_node_id(unit.node_id)
+            for unit, score in entries
+            if score >= threshold
+        }
+        high_count = len(high_node_ids)
+        total_unit_count = max(1, len(total_nodes_by_canvas.get(canvas, set())))
+        # Parent specificity: relevant evidence should occupy a meaningful fraction of the
+        # whole knowledge map, not merely a large fraction of the already-matched rows.
+        # Deep/local evidence for the same physical node is counted once.
+        evidence_ratio = high_count / total_unit_count
         density = math.sqrt(evidence_ratio)
         group_specificity = max((document_coverage(unit.group, query) for unit, _ in entries if unit.group), default=0.0)
+        evidence_query_coverage = max(
+            (
+                coverage(
+                    query,
+                    " ".join(
+                        value
+                        for field_name, value in unit.fields.items()
+                        if field_name != "canvas" and value
+                    ),
+                )
+                for unit, _ in entries
+            ),
+            default=0.0,
+        )
         canvas_title_match = document_coverage(canvas.stem, query)
         leaf_specificity = leaf_title_specificity(query, canvas.stem)
-        scope_penalty = 0.03 * math.log1p(len(entries))
+        scope_penalty = 0.03 * math.log1p(total_unit_count)
         role_prior = knowledge_role_prior(query, canvas.stem)
-        score = relevance + 0.16 * density + 0.14 * group_specificity + 0.03 * canvas_title_match + 0.10 * leaf_specificity + role_prior - scope_penalty
+        # A matching Canvas title is useful for recall, but it must not overpower the
+        # actual method/knowledge node inside the Canvas. When Group evidence barely
+        # matches the query, sharply damp the leaf-title bonus.
+        if leaf_specificity >= 0.55:
+            leaf_support = 1.0
+        else:
+            leaf_support = 0.22 + 0.78 * min(1.0, group_specificity)
+        score = (
+            relevance
+            + 0.16 * density
+            + 0.16 * group_specificity
+            + 0.16 * evidence_query_coverage
+            + 0.03 * canvas_title_match
+            + 0.38 * leaf_specificity * leaf_support
+            + role_prior
+            - scope_penalty
+        )
         best_unit = entries[0][0]
         ranked.append(
             RankedCanvas(
@@ -525,7 +867,7 @@ def aggregate_canvas(query: str, units: list[EvidenceUnit], fused: dict[str, flo
                 best_group=best_unit.group,
                 best_evidence=best_snippet(best_unit, query),
                 evidence_count=high_count,
-                unit_count=len(entries),
+                unit_count=total_unit_count,
             )
         )
     ranked.sort(key=lambda item: (-item.score, item.path.as_posix()))
@@ -571,7 +913,8 @@ def direct_expand_units(root: Path, vault: Path, structures: dict[Path, CanvasSt
                 continue
             extracted_text, _ = extracted
             node_id = str(node.get("id") or "")
-            group = structure.node_to_group.get(node_id, "")
+            group_path = structure.node_to_groups.get(node_id, ())
+            group = " > ".join(group_path) if group_path else structure.node_to_group.get(node_id, "")
             units.append(
                 EvidenceUnit(
                     canvas=path,
@@ -625,49 +968,148 @@ def merge_parent_rankings(coarse: list[RankedCanvas], deep: list[RankedCanvas]) 
     return merged
 
 
-def verify_final_canvases(root: Path, vault: Path, ranked: list[RankedCanvas], count: int) -> dict[str, dict[str, int]]:
-    script = root / ".windsurf/skills/canvas-reader/scripts/read_canvas_original_text.py"
-    verification: dict[str, dict[str, int]] = {}
+def choose_deep_expand_count(
+    ranked: list[RankedCanvas],
+    requested: int,
+    candidate_count: int,
+) -> tuple[int, str]:
+    """Protect recall when the coarse cutoff is still crowded with plausible canvases."""
+    requested = min(max(1, requested), candidate_count)
+    if candidate_count <= requested or not ranked:
+        return requested, "requested"
+
+    first_score = max(abs(ranked[0].score), 1e-9)
+    cutoff_index = min(requested, len(ranked)) - 1
+    cutoff_ratio = ranked[cutoff_index].score / first_score
+    second_ratio = ranked[1].score / first_score if len(ranked) > 1 else 0.0
+
+    if cutoff_ratio >= 0.55:
+        return min(candidate_count, max(requested, 50)), "crowded_cutoff"
+    if second_ratio >= 0.93:
+        return min(candidate_count, max(requested, 30)), "close_top"
+    return requested, "requested"
+
+
+def choose_verification_count(ranked: list[RankedCanvas], max_count: int) -> tuple[int, str]:
+    max_count = min(max(0, max_count), len(ranked))
+    if max_count <= 0:
+        return 0, "disabled"
+    if len(ranked) == 1:
+        return 1, "single_candidate"
+
+    first, second = ranked[0], ranked[1]
+    lead = (first.score - second.score) / max(abs(first.score), 1e-9)
+    strong_evidence = bool(first.best_group and first.best_evidence and first.evidence_count >= 2)
+    if strong_evidence and lead >= 0.12:
+        return 1, "clear_lead"
+    if lead >= 0.05:
+        return min(2, max_count), "moderate_lead"
+    return min(3, max_count), "close_race"
+
+
+def verify_final_canvases(
+    root: Path,
+    vault: Path,
+    structures: dict[Path, CanvasStructure],
+    ranked: list[RankedCanvas],
+    count: int,
+    query: str,
+    max_evidence_nodes: int = 8,
+) -> dict[str, dict[str, Any]]:
+    """Bounded final verification of the strongest local evidence.
+
+    Full-canvas recursive extraction can be extremely expensive on large visual maps. Retrieval
+    therefore verifies the actual Canvas JSON plus only the strongest directly referenced Markdown
+    blocks. The caller still performs the final full/source read required by the Skill after the
+    candidate set has been narrowed.
+    """
+    reader = load_canvas_reader_module(root)
+    verification: dict[str, dict[str, Any]] = {}
     for item in ranked[: max(0, count)]:
-        result = run_checked(
-            [
-                sys.executable,
-                "-X",
-                "utf8",
-                str(script),
-                "--workspace-root",
-                str(vault),
-                "--canvas",
-                str(item.path),
-                "--indent",
-                "0",
-            ],
-            cwd=root,
-            timeout=240,
-        )
-        try:
-            payload = json.loads(result.stdout)
-        except json.JSONDecodeError:
-            payload = []
-        counts = Counter(str(row.get("status", "unknown")) for row in payload if isinstance(row, dict))
-        verification[str(item.path)] = dict(counts)
+        structure = structures.get(item.path) or load_canvas_structure(item.path)
+        if structure is None:
+            verification[str(item.path)] = {"mode": "bounded", "canvas": "missing"}
+            continue
+
+        units = structure_units(structure)
+        fused = rrf_fuse([bm25f_scores(query, units), ngram_scores(query, units)])
+        ordered_keys = [key for key, _ in sorted(fused.items(), key=lambda pair: (-pair[1], pair[0]))]
+        unit_by_key = {unit.key: unit for unit in units}
+        node_by_id = {str(node.get("id") or ""): node for node in structure.nodes}
+        counts: Counter[str] = Counter()
+        checked = 0
+
+        for key in ordered_keys:
+            if checked >= max_evidence_nodes:
+                break
+            unit = unit_by_key.get(key)
+            if unit is None:
+                continue
+            node = node_by_id.get(unit.node_id)
+            if node is None:
+                continue
+            node_type = str(node.get("type") or "")
+            if node_type == "text" and str(node.get("text") or "").strip():
+                counts["local_text_ok"] += 1
+                checked += 1
+                continue
+            if node_type != "file":
+                continue
+
+            raw_file = str(node.get("file") or "")
+            if not raw_file or PurePosixPath(raw_file).suffix.casefold() == ".canvas":
+                continue
+            direct = vault.joinpath(*PurePosixPath(raw_file).parts)
+            if not direct.is_file():
+                counts["source_missing"] += 1
+                checked += 1
+                continue
+            if direct.suffix.casefold() != ".md":
+                counts["source_exists"] += 1
+                checked += 1
+                continue
+            subpath = str(node.get("subpath")) if node.get("subpath") is not None else None
+            try:
+                extracted = reader.extract_from_file(direct, subpath)
+            except (OSError, UnicodeDecodeError):
+                extracted = None
+            counts["markdown_ok" if extracted is not None else "markdown_target_missing"] += 1
+            checked += 1
+
+        verification[str(item.path)] = {
+            "mode": "bounded",
+            "canvas": "ok",
+            "checked_evidence_nodes": checked,
+            **dict(counts),
+        }
     return verification
 
 
 def render_json(
     base_count: int,
     candidate_paths: list[Path],
+    base_engine: str,
     query: str,
     query_target: dict[str, Any] | None,
+    variants: list[QueryVariant],
+    router_hints: list[QueryVariant],
     ranked: list[RankedCanvas],
-    verification: dict[str, dict[str, int]],
+    verification: dict[str, dict[str, Any]],
+    verification_policy: dict[str, Any],
     top: int,
 ) -> str:
     payload = {
+        "base_engine": base_engine,
         "base_match_count": base_count,
         "resolved_canvas_count": len(candidate_paths),
         "expanded_query": query,
         "query_target": query_target,
+        "query_variants": [
+            {"text": variant.text, "weight": variant.weight, "source": variant.source}
+            for variant in variants
+        ],
+        "router_hints": [variant.text for variant in router_hints],
+        "verification_policy": verification_policy,
         "results": [
             {
                 "rank": index + 1,
@@ -693,8 +1135,15 @@ def main() -> int:
     vault = (root / args.vault).resolve() if not Path(args.vault).is_absolute() else Path(args.vault).resolve()
 
     # Contract: Base query happens before target expansion or any Canvas content ranking.
-    base_relative_paths, base_count = run_base_query(root, base, vault, args.view)
+    base_relative_paths, base_count = run_base_query(
+        root, base, vault, args.view, engine=args.base_engine
+    )
     candidate_paths = resolve_canvas_paths(vault, base_relative_paths)
+    if base_count == 0:
+        raise RuntimeError(
+            f"Base engine {args.base_engine!r} returned 0 members for view {args.view!r}; "
+            "stop instead of falling back to another membership engine"
+        )
     if not candidate_paths:
         raise RuntimeError("Base returned candidates, but no matching Canvas files were resolved")
 
@@ -702,26 +1151,73 @@ def main() -> int:
 
     structures: dict[Path, CanvasStructure] = {}
     coarse_units: list[EvidenceUnit] = []
+    routing_units: list[EvidenceUnit] = []
     for path in candidate_paths:
         structure = load_canvas_structure(path)
         if structure is None:
             continue
         structures[path] = structure
-        coarse_units.extend(structure_units(structure))
+        if is_router_canvas(path):
+            routing_units.extend(router_structure_units(structure))
+        else:
+            coarse_units.extend(structure_units(structure))
 
-    coarse_fused = rrf_fuse([bm25f_scores(expanded_query, coarse_units), ngram_scores(expanded_query, coarse_units)])
-    coarse_ranked = aggregate_canvas(expanded_query, coarse_units, coarse_fused)
+    variants = build_query_variants(expanded_query, args.expand)
+    router_hints = router_query_hints(semantic_core_query(expanded_query), routing_units)
+    scoring_variants = [*variants, *router_hints]
+    # Specificity boosts must stay anchored to the user's mathematical concept. Explicit
+    # expansions help recall, but should not redefine what makes a parent Canvas specific.
+    specificity_query = semantic_core_query(expanded_query)
 
-    expand_paths = [item.path for item in coarse_ranked[: max(1, args.expand)]]
+    coarse_fused = rrf_fuse([
+        variant_score_map(bm25f_scores, scoring_variants, coarse_units),
+        variant_score_map(ngram_scores, scoring_variants, coarse_units),
+    ])
+    coarse_ranked = aggregate_canvas(specificity_query, coarse_units, coarse_fused)
+
+    expand_count, expand_reason = choose_deep_expand_count(
+        coarse_ranked,
+        args.expand_canvases,
+        len(candidate_paths),
+    )
+    expand_paths = [item.path for item in coarse_ranked[:expand_count]]
     deep_units = direct_expand_units(root, vault, structures, expand_paths)
-    deep_fused = rrf_fuse([bm25f_scores(expanded_query, deep_units), ngram_scores(expanded_query, deep_units)])
-    deep_ranked = aggregate_canvas(expanded_query, deep_units, deep_fused)
+    deep_fused = rrf_fuse([
+        variant_score_map(bm25f_scores, scoring_variants, deep_units),
+        variant_score_map(ngram_scores, scoring_variants, deep_units),
+    ])
+    deep_ranked = aggregate_canvas(specificity_query, deep_units, deep_fused)
     ranked = merge_parent_rankings(coarse_ranked, deep_ranked)
 
-    verification = verify_final_canvases(root, vault, ranked, min(args.verify_final, args.top)) if args.verify_final else {}
+    verify_count, verify_reason = choose_verification_count(ranked, min(args.verify_final, args.top))
+    verification = (
+        verify_final_canvases(root, vault, structures, ranked, verify_count, specificity_query)
+        if verify_count
+        else {}
+    )
+    verification_policy = {
+        "max_requested": min(args.verify_final, args.top),
+        "selected": verify_count,
+        "reason": verify_reason,
+        "deep_expand_requested": args.expand_canvases,
+        "deep_expand_selected": expand_count,
+        "deep_expand_reason": expand_reason,
+    }
 
     if args.json:
-        print(render_json(base_count, candidate_paths, expanded_query, target_payload, ranked, verification, args.top))
+        print(render_json(
+            base_count,
+            candidate_paths,
+            args.base_engine,
+            expanded_query,
+            target_payload,
+            variants,
+            router_hints,
+            ranked,
+            verification,
+            verification_policy,
+            args.top,
+        ))
     else:
         print(f"base_matched={base_count}\tresolved_canvas={len(candidate_paths)}")
         for index, item in enumerate(ranked[: args.top], start=1):

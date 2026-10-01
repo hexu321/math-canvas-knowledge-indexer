@@ -42,12 +42,16 @@ def main() -> int:
 
     structures = {}
     coarse_units = []
+    routing_units = []
     for path in candidate_paths:
         structure = ranker.load_canvas_structure(path)
         if structure is None:
             continue
         structures[path] = structure
-        coarse_units.extend(ranker.structure_units(structure))
+        if ranker.is_router_canvas(path):
+            routing_units.extend(ranker.router_structure_units(structure))
+        else:
+            coarse_units.extend(ranker.structure_units(structure))
 
     passed = 0
     reciprocal_rank_sum = 0.0
@@ -55,18 +59,27 @@ def main() -> int:
 
     for case in cases:
         query, _ = ranker.expand_query_after_base(root, case["query"])
+        variants = ranker.build_query_variants(query)
+        router_hints = ranker.router_query_hints(ranker.semantic_core_query(query), routing_units)
+        scoring_variants = [*variants, *router_hints]
+        specificity_query = ranker.semantic_core_query(query)
         coarse_fused = ranker.rrf_fuse([
-            ranker.bm25f_scores(query, coarse_units),
-            ranker.ngram_scores(query, coarse_units),
+            ranker.variant_score_map(ranker.bm25f_scores, scoring_variants, coarse_units),
+            ranker.variant_score_map(ranker.ngram_scores, scoring_variants, coarse_units),
         ])
-        coarse_ranked = ranker.aggregate_canvas(query, coarse_units, coarse_fused)
-        expand_paths = [item.path for item in coarse_ranked[: max(1, args.expand)]]
+        coarse_ranked = ranker.aggregate_canvas(specificity_query, coarse_units, coarse_fused)
+        expand_count, _ = ranker.choose_deep_expand_count(
+            coarse_ranked,
+            args.expand,
+            len(candidate_paths),
+        )
+        expand_paths = [item.path for item in coarse_ranked[:expand_count]]
         deep_units = ranker.direct_expand_units(root, vault, structures, expand_paths)
         deep_fused = ranker.rrf_fuse([
-            ranker.bm25f_scores(query, deep_units),
-            ranker.ngram_scores(query, deep_units),
+            ranker.variant_score_map(ranker.bm25f_scores, scoring_variants, deep_units),
+            ranker.variant_score_map(ranker.ngram_scores, scoring_variants, deep_units),
         ])
-        deep_ranked = ranker.aggregate_canvas(query, deep_units, deep_fused)
+        deep_ranked = ranker.aggregate_canvas(specificity_query, deep_units, deep_fused)
         ranked = ranker.merge_parent_rankings(coarse_ranked, deep_ranked)
 
         expected = set(case["expected"])
@@ -83,7 +96,14 @@ def main() -> int:
 
         verification = None
         if args.verify and ranked:
-            verification = ranker.verify_final_canvases(root, vault, ranked, 1).get(str(ranked[0].path))
+            verification = ranker.verify_final_canvases(
+                root,
+                vault,
+                structures,
+                ranked,
+                1,
+                specificity_query,
+            ).get(str(ranked[0].path))
 
         top3 = [item.path.stem for item in ranked[:3]]
         rows.append({
