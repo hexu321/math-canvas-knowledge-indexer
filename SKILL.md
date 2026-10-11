@@ -184,6 +184,8 @@ C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
 
 ## 4.2 从 Base 候选继续收敛
 
+本目录的 `scripts/rank_canvas_candidates.py` 是数学 Canvas 的统一检索、排序入口。其他需要寻找题目相关 Canvas 的程序应调用它（认知评测通过 `run_canvas_retrieval.py` 间接调用），不要复制或另写第二套候选排序算法。**当检索结果将双链写回题目 `题目来源` 时，必须传入 `--min-canvas-colons 2`**，仅允许文件名至少含两个中文全角冒号 `：` 的 Canvas 参与排序；只做知识导航的调用不传此参数，保留原有完整候选池。下游在保存选择与写回时仍需复验，不可只依赖提示词。
+
 优先使用现有脚本：
 
 ~~~powershell

@@ -166,6 +166,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--top", type=int, default=5, help="Number of ranked canvases to print.")
     parser.add_argument(
+        "--min-canvas-colons",
+        type=int,
+        default=0,
+        help="Minimum number of full-width Chinese colons (：) in a Canvas filename; 0 disables the filter.",
+    )
+    parser.add_argument(
         "--expand-canvases",
         type=int,
         default=10,
@@ -1092,6 +1098,12 @@ def verify_final_canvases(
     return verification
 
 
+def filter_canvas_by_filename(paths: list[Path], min_colons: int) -> list[Path]:
+    if min_colons < 0:
+        raise ValueError("--min-canvas-colons must be >= 0")
+    return [path for path in paths if path.name.count("：") >= min_colons]
+
+
 def render_json(
     base_count: int,
     candidate_paths: list[Path],
@@ -1104,11 +1116,13 @@ def render_json(
     verification: dict[str, dict[str, Any]],
     verification_policy: dict[str, Any],
     top: int,
+    min_canvas_colons: int,
 ) -> str:
     payload = {
         "base_engine": base_engine,
         "base_match_count": base_count,
         "resolved_canvas_count": len(candidate_paths),
+        "min_canvas_colons": min_canvas_colons,
         "expanded_query": query,
         "query_target": query_target,
         "query_variants": [
@@ -1137,6 +1151,8 @@ def render_json(
 
 def main() -> int:
     args = parse_args()
+    if args.min_canvas_colons < 0:
+        raise ValueError("--min-canvas-colons must be >= 0")
     root = Path.cwd().resolve()
     base = (root / args.base).resolve() if not Path(args.base).is_absolute() else Path(args.base).resolve()
     vault = (root / args.vault).resolve() if not Path(args.vault).is_absolute() else Path(args.vault).resolve()
@@ -1153,6 +1169,11 @@ def main() -> int:
         )
     if not candidate_paths:
         raise RuntimeError("Base returned candidates, but no matching Canvas files were resolved")
+    candidate_paths = filter_canvas_by_filename(candidate_paths, args.min_canvas_colons)
+    if not candidate_paths:
+        raise RuntimeError(
+            f"No Canvas candidates have at least {args.min_canvas_colons} full-width Chinese colons (：) in the filename"
+        )
 
     expanded_query, target_payload = expand_query_after_base(root, args.query)
 
@@ -1224,6 +1245,7 @@ def main() -> int:
             verification,
             verification_policy,
             args.top,
+            args.min_canvas_colons,
         ))
     else:
         print(f"base_matched={base_count}\tresolved_canvas={len(candidate_paths)}")

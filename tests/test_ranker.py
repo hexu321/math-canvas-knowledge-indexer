@@ -19,6 +19,19 @@ SPEC.loader.exec_module(RANKER)
 
 
 class RankerCoreTest(unittest.TestCase):
+    def test_optional_colon_filter_preserves_generic_retrieval(self) -> None:
+        paths = [
+            Path("基础.canvas"),
+            Path("【数学】联系：极限.canvas"),
+            Path("【数学】联系：函数极限：单调有界.canvas"),
+            Path("【数学】联系：函数：极限：单调有界.canvas"),
+        ]
+        self.assertEqual(RANKER.filter_canvas_by_filename(paths, 0), paths)
+        self.assertEqual(RANKER.filter_canvas_by_filename(paths, 2), paths[2:])
+        self.assertEqual(RANKER.filter_canvas_by_filename(paths, 3), paths[3:])
+        with self.assertRaises(ValueError):
+            RANKER.filter_canvas_by_filename(paths, -1)
+
     def test_rrf_ignores_zero_score_rows(self) -> None:
         ranks = RANKER.rank_map({"hit": 1.0, "zero_a": 0.0, "zero_b": 0.0})
         self.assertEqual(ranks, {"hit": 1})
