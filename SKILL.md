@@ -524,6 +524,8 @@ C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
 
 # 七、关联题目 / 母题通道（可选）
 
+**旧版说明（保留兼容，不删除）**：本节原有的按知识点、题干表达、Canvas/MD 直接双链寻找母题的逻辑属于较旧的“知识导航型关联题目”机制，只用于用户尚未给出具体题目文件时的轻量定位，不能作为“同一解题方法”的判定算法。**有明确题目 Markdown 时，改为直接使用新版 `E:\Flix Windows\.windsurf\skills\find-similar-solution-questions\SKILL.md`，其搜索算法统一引用 `E:\Flix Windows\.windsurf\skills\find-similar-solution-questions\scripts\collect_candidates.py`。**请按新版 Skill 的单题模式/全题库模式及完整解答核验流程执行，不复制本节旧逻辑；数学题目优先检索 `数学冲刺` 与 `2027年真题`（均为 `B12考研数学题目` 下的子目录）。Canvas 的 Base→节点定位仍由本 Skill 的专用 ranker 执行，不能用题目搜索器替代。
+
 关联题目不是默认硬塞结果，而是高置信度附加导航。
 
 优先级：
