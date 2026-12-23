@@ -1,6 +1,6 @@
 ---
 name: math-canvas-knowledge-indexer
-description: 考研数学知识导航与精准定位系统。根据数学知识点、题型特征、公式或近似记忆，同时定位最相关的 Canvas、Markdown 原文和本地视频；Canvas 精确到外层框→内层框→节点/引用位置，Markdown 精确到文件→小标题/块，视频优先通过 E:\Flix Windows\资料库\视频 中与 MP4 同级的知识卡正文判断是否讲过并反查具体视频，文件名匹配仅作为补充；高相关时附带直接关联题目。
+description: 考研数学知识导航与精准定位系统。根据数学知识点、题型特征、公式或近似记忆，同时定位最相关的 Canvas、Markdown 原文和本地视频；Canvas 精确到外层框→内层框→节点/引用位置，Markdown 精确到文件→小标题/块，视频优先通过 资料库\视频 中与 MP4 同级的知识卡正文判断是否讲过并反查具体视频，文件名匹配仅作为补充；高相关时附带直接关联题目。
 disable-model-invocation: true
 ---
 
@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 ## 一、核心定位
 
-本 Skill 保留原有精准资料导航，同时为输出的「知识点学习材料」增加**当前题型模块的完整判断流程 + Canvas 缺失对照**。**默认采用双文件交付**：`E:\Flix Windows\资料库\A2等待处理\知识点学习材料.md` 仅作为待办双链总索引；每次检索正文单独保存到同目录的 `【知识点学习材料】<学科>：<知识点名称>.md`，例如 `【知识点学习材料】线性代数：同解.md`。先保存并回读独立材料，再添加索引的 `- [ ] [[【知识点学习材料】线性代数：同解]]`，最终两份文件都验证；聊天只简述交付结果，不代替文件。**用户明确指定其他输出路径或要求只讨论、不保存时，以当次指令为准。要回答两个不同的问题：
+本 Skill 保留原有精准资料导航，同时为输出的「知识点学习材料」增加**当前题型模块的完整判断流程 + Canvas 缺失对照**。**默认采用双文件交付**：`资料库\A2等待处理\知识点学习材料.md` 仅作为待办双链总索引；每次检索正文单独保存到同目录的 `【知识点学习材料】<学科>：<知识点名称>.md`，例如 `【知识点学习材料】线性代数：同解.md`。先保存并回读独立材料，再添加索引的 `- [ ] [[【知识点学习材料】线性代数：同解]]`，最终两份文件都验证；聊天只简述交付结果，不代替文件。**用户明确指定其他输出路径或要求只讨论、不保存时，以当次指令为准。要回答两个不同的问题：
 
 > **资料在哪里？对应模块按课程内容应该怎样判断，而我的 Canvas 还缺什么？**
 
@@ -17,7 +17,7 @@ disable-model-invocation: true
 默认提供三个主导航来源：
 
 1. **Canvas**：定位“哪张 Canvas → 哪个框 → 哪个具体节点 / 引用位置”。
-2. **Markdown**：定位“哪个 MD 文件 → 哪个小标题 / block”，来源包括 Canvas 直接引用、讲义转录，以及 `E:\Flix Windows\资料库\视频` 中与本地 MP4 建立来源链接的知识卡，并用 1～3 句话说明该部分讲什么。
+2. **Markdown**：定位“哪个 MD 文件 → 哪个小标题 / block”，来源包括 Canvas 直接引用、讲义转录，以及 `资料库\视频` 中与本地 MP4 建立来源链接的知识卡，并用 1～3 句话说明该部分讲什么。
 3. **视频**：优先搜索上述视频知识卡正文判断“这个视频是否真的讲过该内容”，命中后沿知识卡中的 `.mp4` 链接反查具体视频；视频文件名匹配作为补充导航。
 
 只有在高度相关时，再附加：
@@ -57,7 +57,7 @@ LLM 判断真正相关的少量结果
 
 Base：
 
-E:\Flix Windows\资料库\A4专题研究\B12考研数学\00_index\【考研】复习：今日复习.base
+资料库\A4专题研究\B12考研数学\00_index\【考研】复习：今日复习.base
 
 Canvas 分支继续严格执行：先查 Base，后读 Canvas。
 
@@ -65,16 +65,16 @@ Canvas 分支继续严格执行：先查 Base，后读 Canvas。
 
 总目录：
 
-E:\Flix Windows\资料库\A4专题研究\B12考研数学题目\讲义转录
+资料库\A4专题研究\B12考研数学题目\讲义转录
 
 正文检索只进入三个学科目录：
 
 - 高等数学：
-  E:\Flix Windows\资料库\A4专题研究\B12考研数学题目\讲义转录\10_高等数学
+  资料库\A4专题研究\B12考研数学题目\讲义转录\10_高等数学
 - 线性代数：
-  E:\Flix Windows\资料库\A4专题研究\B12考研数学题目\讲义转录\20_线性代数
+  资料库\A4专题研究\B12考研数学题目\讲义转录\20_线性代数
 - 概率论：
-  E:\Flix Windows\资料库\A4专题研究\B12考研数学题目\讲义转录\30_概率论
+  资料库\A4专题研究\B12考研数学题目\讲义转录\30_概率论
 
 不要把 00_系统、90_转录质检、99_总索引 当作讲义正文搜索来源。
 
@@ -82,15 +82,15 @@ E:\Flix Windows\资料库\A4专题研究\B12考研数学题目\讲义转录
 
 ### 转录讲义索引数据库
 
-- 高数：E:\Flix Windows\_knowledge_search\math-lecture-calculus.sqlite3
-- 线代：E:\Flix Windows\_knowledge_search\math-lecture-linear-algebra.sqlite3
-- 概率：E:\Flix Windows\_knowledge_search\math-lecture-probability.sqlite3
+- 高数：_knowledge_search\math-lecture-calculus.sqlite3
+- 线代：_knowledge_search\math-lecture-linear-algebra.sqlite3
+- 概率：_knowledge_search\math-lecture-probability.sqlite3
 
 ### 视频知识卡正文与本地视频目录
 
 固定根目录：
 
-E:\Flix Windows\资料库\视频
+资料库\视频
 
 这里同时视为两类数据源：
 
@@ -99,13 +99,13 @@ E:\Flix Windows\资料库\视频
 
 视频知识卡索引数据库：
 
-E:\Flix Windows\_knowledge_search\math-video-knowledge.sqlite3
+_knowledge_search\math-video-knowledge.sqlite3
 
 默认不要为了普通导航重新转录视频、读取音轨或从头分析视频。优先利用已经存在的知识卡正文；只有用户明确要求“具体第几分钟 / 原话 / 这个片段到底讲了什么”时，才升级到 `.srt`、transcript 或视频本体。
 
 ### 关联题目根目录
 
-E:\Flix Windows\资料库\A4专题研究\B12考研数学题目
+资料库\A4专题研究\B12考研数学题目
 
 关联题目是可选结果。只有题目正文、题型、公式或用户给出的具体表达与当前问题高度一致时才输出；不能因为标题中有一两个相同词就强行推荐。
 
@@ -171,9 +171,9 @@ E:\Flix Windows\资料库\A4专题研究\B12考研数学题目
 运行：
 
 ~~~powershell
-C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
-  "E:\Flix Windows\.windsurf\skills\base-content-matcher\scripts\query_base.py" `
-  --base "E:\Flix Windows\资料库\A4专题研究\B12考研数学\00_index\【考研】复习：今日复习.base" `
+python -X utf8 `
+  ".windsurf\skills\base-content-matcher\scripts\query_base.py" `
+  --base "资料库\A4专题研究\B12考研数学\00_index\【考研】复习：今日复习.base" `
   --view "普通canvas" `
   --engine python
 ~~~
@@ -189,8 +189,8 @@ C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
 优先使用现有脚本：
 
 ~~~powershell
-C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
-  "E:\Flix Windows\.windsurf\skills\math-canvas-knowledge-indexer\scripts\rank_canvas_candidates.py" `
+python -X utf8 `
+  ".windsurf\skills\math-canvas-knowledge-indexer\scripts\rank_canvas_candidates.py" `
   --query "用户问题或核心知识点" `
   --expand "正式名称或高价值同义表达" `
   --expand "题面结构表达" `
@@ -276,7 +276,7 @@ Markdown 候选有三个优先来源：
 
 1. **Canvas 直接引用的 Markdown**：优先检查最终命中 Canvas 的 file node、subpath、block ID；如果它本身就是当前知识点的核心原文，应直接作为 MD 结果。
 2. **转录讲义 Markdown**：如果 Canvas 引用 MD 不足、用户明确问讲义，或需要补充原始课程内容，再搜索讲义转录库。
-3. **视频知识卡 Markdown**：搜索 `E:\Flix Windows\资料库\视频` 下真实链接到本地 MP4 的知识卡正文；既可作为 MD 内容证据，也可继续反查对应视频。
+3. **视频知识卡 Markdown**：搜索 `资料库\视频` 下真实链接到本地 MP4 的知识卡正文；既可作为 MD 内容证据，也可继续反查对应视频。
 
 不要因为“MD”这一栏存在，就机械输出很多文件。默认保留最直接、最值得用户打开看的 1～3 个 Markdown 位置。
 
@@ -294,9 +294,9 @@ Markdown 候选有三个优先来源：
 
 转录讲义检索直接复用 classified-link-knowledge-locator 的现有脚本，不重新造全文搜索器：
 
-E:\Flix Windows\.windsurf\skills\classified-link-knowledge-locator\scripts\index_knowledge.py
+.windsurf\skills\classified-link-knowledge-locator\scripts\index_knowledge.py
 
-E:\Flix Windows\.windsurf\skills\classified-link-knowledge-locator\scripts\search_knowledge.py
+.windsurf\skills\classified-link-knowledge-locator\scripts\search_knowledge.py
 
 ## 5.2 先判断学科
 
@@ -327,30 +327,30 @@ E:\Flix Windows\.windsurf\skills\classified-link-knowledge-locator\scripts\searc
 高数：
 
 ~~~powershell
-C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
-  "E:\Flix Windows\.windsurf\skills\classified-link-knowledge-locator\scripts\index_knowledge.py" `
-  --root "E:\Flix Windows\资料库\A4专题研究\B12考研数学题目\讲义转录\10_高等数学" `
-  --db "E:\Flix Windows\_knowledge_search\math-lecture-calculus.sqlite3" `
+python -X utf8 `
+  ".windsurf\skills\classified-link-knowledge-locator\scripts\index_knowledge.py" `
+  --root "资料库\A4专题研究\B12考研数学题目\讲义转录\10_高等数学" `
+  --db "_knowledge_search\math-lecture-calculus.sqlite3" `
   --json
 ~~~
 
 线代：
 
 ~~~powershell
-C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
-  "E:\Flix Windows\.windsurf\skills\classified-link-knowledge-locator\scripts\index_knowledge.py" `
-  --root "E:\Flix Windows\资料库\A4专题研究\B12考研数学题目\讲义转录\20_线性代数" `
-  --db "E:\Flix Windows\_knowledge_search\math-lecture-linear-algebra.sqlite3" `
+python -X utf8 `
+  ".windsurf\skills\classified-link-knowledge-locator\scripts\index_knowledge.py" `
+  --root "资料库\A4专题研究\B12考研数学题目\讲义转录\20_线性代数" `
+  --db "_knowledge_search\math-lecture-linear-algebra.sqlite3" `
   --json
 ~~~
 
 概率：
 
 ~~~powershell
-C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
-  "E:\Flix Windows\.windsurf\skills\classified-link-knowledge-locator\scripts\index_knowledge.py" `
-  --root "E:\Flix Windows\资料库\A4专题研究\B12考研数学题目\讲义转录\30_概率论" `
-  --db "E:\Flix Windows\_knowledge_search\math-lecture-probability.sqlite3" `
+python -X utf8 `
+  ".windsurf\skills\classified-link-knowledge-locator\scripts\index_knowledge.py" `
+  --root "资料库\A4专题研究\B12考研数学题目\讲义转录\30_概率论" `
+  --db "_knowledge_search\math-lecture-probability.sqlite3" `
   --json
 ~~~
 
@@ -361,8 +361,8 @@ C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
 使用对应学科数据库：
 
 ~~~powershell
-C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
-  "E:\Flix Windows\.windsurf\skills\classified-link-knowledge-locator\scripts\search_knowledge.py" `
+python -X utf8 `
+  ".windsurf\skills\classified-link-knowledge-locator\scripts\search_knowledge.py" `
   --db "<对应学科数据库>" `
   --query "用户问题中的核心表达" `
   --expand "查询扩展1" `
@@ -398,8 +398,8 @@ SQLite snippet 只负责召回。
 
 最终回答前必须直接回读并核对真实讲义 Markdown。这里强制的是“读取真实源文件”，不是绑定某个宿主工具。
 
-- **ChatGPT 网页端 / 远程环境**：如果当前环境不能直接访问用户本机的 `E:\Flix Windows`，但提供 DevSpace 等远程桥接能力，则通过该桥接工具读取真实文件；不要把沙箱副本或模型上下文当作本机原文件。
-- **Codex 本地 / 本地 Agent**：如果当前 Agent 已直接运行在用户电脑上，并且能够访问 `E:\Flix Windows`，就直接使用本地文件读取 / shell 能力读取真实文件；**不要为了满足“回读真实文件”这一要求而额外打开 DevSpace 工作区**。
+- **ChatGPT 网页端 / 远程环境**：如果当前环境不能直接访问用户本机的 `.`，但提供 DevSpace 等远程桥接能力，则通过该桥接工具读取真实文件；不要把沙箱副本或模型上下文当作本机原文件。
+- **Codex 本地 / 本地 Agent**：如果当前 Agent 已直接运行在用户电脑上，并且能够访问 `.`，就直接使用本地文件读取 / shell 能力读取真实文件；**不要为了满足“回读真实文件”这一要求而额外打开 DevSpace 工作区**。
 - **其他环境**：优先使用当前环境最直接、原生且能访问目标路径的文件能力；只有本地路径不可直接访问时，才使用可用的远程桥接工具。
 
 回读时重点检查：
@@ -439,7 +439,7 @@ MD
 
 固定根目录：
 
-E:\Flix Windows\资料库\视频
+资料库\视频
 
 视频通道默认采用“**知识卡正文检索 → 反查 MP4 → 文件名补充**”三级证据，不再只看文件名。
 
@@ -448,10 +448,10 @@ E:\Flix Windows\资料库\视频
 运行：
 
 ~~~powershell
-C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
-  "E:\Flix Windows\.windsurf\skills\math-canvas-knowledge-indexer\scripts\index_video_knowledge.py" `
-  --root "E:\Flix Windows\资料库\视频" `
-  --db "E:\Flix Windows\_knowledge_search\math-video-knowledge.sqlite3" `
+python -X utf8 `
+  ".windsurf\skills\math-canvas-knowledge-indexer\scripts\index_video_knowledge.py" `
+  --root "资料库\视频" `
+  --db "_knowledge_search\math-video-knowledge.sqlite3" `
   --json
 ~~~
 
@@ -462,10 +462,10 @@ C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
 运行：
 
 ~~~powershell
-C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
-  "E:\Flix Windows\.windsurf\skills\math-canvas-knowledge-indexer\scripts\search_video_knowledge.py" `
-  --db "E:\Flix Windows\_knowledge_search\math-video-knowledge.sqlite3" `
-  --root "E:\Flix Windows\资料库\视频" `
+python -X utf8 `
+  ".windsurf\skills\math-canvas-knowledge-indexer\scripts\search_video_knowledge.py" `
+  --db "_knowledge_search\math-video-knowledge.sqlite3" `
+  --root "资料库\视频" `
   --query "用户问题中的核心表达" `
   --expand "高价值查询扩展1" `
   --expand "高价值查询扩展2" `
@@ -524,7 +524,7 @@ C:\Users\19834\AppData\Local\Programs\Python\Python312\python.exe -X utf8 `
 
 # 七、关联题目 / 母题通道（可选）
 
-**旧版说明（保留兼容，不删除）**：本节原有的按知识点、题干表达、Canvas/MD 直接双链寻找母题的逻辑属于较旧的“知识导航型关联题目”机制，只用于用户尚未给出具体题目文件时的轻量定位，不能作为“同一解题方法”的判定算法。**有明确题目 Markdown 时，改为直接使用新版 `E:\Flix Windows\.windsurf\skills\find-similar-solution-questions\SKILL.md`，其搜索算法统一引用 `E:\Flix Windows\.windsurf\skills\find-similar-solution-questions\scripts\collect_candidates.py`。**请按新版 Skill 的单题模式/全题库模式及完整解答核验流程执行，不复制本节旧逻辑；数学题目优先检索 `数学冲刺` 与 `2027年真题`（均为 `B12考研数学题目` 下的子目录）。Canvas 的 Base→节点定位仍由本 Skill 的专用 ranker 执行，不能用题目搜索器替代。
+**旧版说明（保留兼容，不删除）**：本节原有的按知识点、题干表达、Canvas/MD 直接双链寻找母题的逻辑属于较旧的“知识导航型关联题目”机制，只用于用户尚未给出具体题目文件时的轻量定位，不能作为“同一解题方法”的判定算法。**有明确题目 Markdown 时，改为直接使用新版 `.windsurf\skills\find-similar-solution-questions\SKILL.md`，其搜索算法统一引用 `.windsurf\skills\find-similar-solution-questions\scripts\collect_candidates.py`。**请按新版 Skill 的单题模式/全题库模式及完整解答核验流程执行，不复制本节旧逻辑；数学题目优先检索 `数学冲刺` 与 `2027年真题`（均为 `B12考研数学题目` 下的子目录）。Canvas 的 Base→节点定位仍由本 Skill 的专用 ranker 执行，不能用题目搜索器替代。
 
 关联题目不是默认硬塞结果，而是高置信度附加导航。
 
@@ -649,7 +649,7 @@ Canvas 直接引用 MD、转录讲义 MD、视频知识卡 MD 都可以成为结
 
 # 十一、默认输出协议
 
-默认交付采用“**资料精确导航 → 当前模块完整判断流程 → Canvas 缺失对照 → 是否看视频 → 写入独立知识点文件 → 总索引增加待办双链 → 双文件回读验证**”。默认目录为 `E:\Flix Windows\资料库\A2等待处理`：知识点详细内容保存在 `【知识点学习材料】<学科>：<知识点名称>.md`，总索引 `知识点学习材料.md` 只保存待办双链，不再保存检索报告正文。原有资料导航仍以“在哪里 → 哪个位置 → 这里讲什么”为核心。判断树和缺失清单按「十之一」执行，不能将目标文件中既有内容当作本次事实证据。检索算法内部指标（BM25、RRF、score、Top N）只有用户明确要求调试时才展示。用户明确仅查位置、仅查单一来源或指定其他格式时，仍生成相应范围的独立材料并登记索引；用户明确只聊天不保存、或另指定保存位置/方式时，以当次要求为准。
+默认交付采用“**资料精确导航 → 当前模块完整判断流程 → Canvas 缺失对照 → 是否看视频 → 写入独立知识点文件 → 总索引增加待办双链 → 双文件回读验证**”。默认目录为 `资料库\A2等待处理`：知识点详细内容保存在 `【知识点学习材料】<学科>：<知识点名称>.md`，总索引 `知识点学习材料.md` 只保存待办双链，不再保存检索报告正文。原有资料导航仍以“在哪里 → 哪个位置 → 这里讲什么”为核心。判断树和缺失清单按「十之一」执行，不能将目标文件中既有内容当作本次事实证据。检索算法内部指标（BM25、RRF、score、Top N）只有用户明确要求调试时才展示。用户明确仅查位置、仅查单一来源或指定其他格式时，仍生成相应范围的独立材料并登记索引；用户明确只聊天不保存、或另指定保存位置/方式时，以当次要求为准。
 
 ### 默认版式：可直接复制进 Obsidian 的资料集中学习导航
 
@@ -699,7 +699,7 @@ Canvas 直接引用 MD、转录讲义 MD、视频知识卡 MD 都可以成为结
 
 ### 默认双文件保存协议（用户已授权）
 
-- **两个角色必须分离**：总索引固定为 `E:\Flix Windows\资料库\A2等待处理\知识点学习材料.md`，仅存待办双链与用户原有手写内容；单次生成结果保存到同目录的 `【知识点学习材料】<学科>：<知识点名称>.md`。**不能将独立知识点的 Canvas/MD/视频正文放回总索引，更不能用本次报告覆盖上一次知识点文件。**详细材料继续使用上方的导航与判断流程模板，用户仅要求定位时允许导航级内容，并如实说明未做完整覆盖对照。
+- **两个角色必须分离**：总索引固定为 `资料库\A2等待处理\知识点学习材料.md`，仅存待办双链与用户原有手写内容；单次生成结果保存到同目录的 `【知识点学习材料】<学科>：<知识点名称>.md`。**不能将独立知识点的 Canvas/MD/视频正文放回总索引，更不能用本次报告覆盖上一次知识点文件。**详细材料继续使用上方的导航与判断流程模板，用户仅要求定位时允许导航级内容，并如实说明未做完整覆盖对照。
 - **确定学科与知识点文件名**：先依据本次已核实的题目、Canvas、讲义原文确定所属学科（例如“高等数学”“线性代数”“概率论与数理统计”），再从用户目标提取清楚、简短、足以区分的知识点名称（例如“同解”）。文件名必须使用 `【知识点学习材料】学科：知识点名称.md`（固定全角方头括号与全角冒号），如 `【知识点学习材料】线性代数：同解.md`；总索引对应的双链必须是 `[[【知识点学习材料】线性代数：同解]]`。无法确定学科或知识点歧义时先核实来源，仍不能确定则询问，不凭猜测命名；先检查默认目录及 Vault 的同名/旧名文件，相同学科与知识点始终更新同一文件，不因重复检索创建副本。Windows 非法文件名字符需语义安全处理。
 - **旧格式迁移**：如果之前已有同一主题的 `知识点学习材料：知识点名称.md`，在确认学科后先保留并验证其原文，迁移到新格式的同学科知识点文件；新文件内容验证无误后更新总索引旧双链为新双链，保持原待办勾选状态。若无法执行原子重命名，可把旧笔记改为只含新笔记双链的跳转兼容页，避免保留两份互相分叉的完整正文；禁止在新文件验证前删除、清空旧文件。
 - **先写独立材料，再登记索引**：对新知识点，创建独立 Markdown，把经核实的本次内容写入其中；用 `%% math-canvas-knowledge-indexer:begin %%` 与 `%% math-canvas-knowledge-indexer:end %%` 包裹自动管理的正文。对已有知识点，只替换其成对标记之间的该主题旧版生成内容，并保留其 YAML、人工笔记、编码及标记外内容；原文件没有标记时，保留现有正文并追加受控区；只有一个标记、范围不唯一或无法确定是否同一主题时，**停止覆盖**并说明。**不修改本次引用的其他 Canvas/MD/视频源文件**。
@@ -763,9 +763,9 @@ Canvas 结果不能只写：
 7. 不同老师 / 不同讲义必须保留来源边界。
 8. 能判断学科时只搜索对应学科讲义库。
 9. 搜索数据库只是缓存，不是事实来源。
-10. 视频默认先用 `search_video_knowledge.py` 搜索 `E:\Flix Windows\资料库\视频` 中真实关联本地 MP4 的知识卡正文并反查视频；该脚本复用讲义通用高级全文搜索引擎。偶发安全状态不确定拦截时按 6.2 重试，失败降级须如实标注；文件名检索只作补充；用户未要求时不要重新转录视频。
+10. 视频默认先用 `search_video_knowledge.py` 搜索 `资料库\视频` 中真实关联本地 MP4 的知识卡正文并反查视频；该脚本复用讲义通用高级全文搜索引擎。偶发安全状态不确定拦截时按 6.2 重试，失败降级须如实标注；文件名检索只作补充；用户未要求时不要重新转录视频。
 11. 遇到 [[...]]、![[...]]、block ID、Canvas node ID 时优先执行 obsidian-markdown / canvas-reader 的定位规则。
-12. **唯一自动写入范围：双文件**：默认只允许创建/更新 `E:\Flix Windows\资料库\A2等待处理\【知识点学习材料】<学科>：<知识点名称>.md` 的本主题独立材料受控区，以及在 `E:\Flix Windows\资料库\A2等待处理\知识点学习材料.md` 中新增/去重该主题的 `- [ ] [[【知识点学习材料】<学科>：<知识点名称>]]` 待办双链。**先独立文件后索引，并分别回读**；其他 Canvas/MD/Skill 默认只读，除非用户当次明确要求编辑。只聊天或另指定输出时按用户要求处理。
+12. **唯一自动写入范围：双文件**：默认只允许创建/更新 `资料库\A2等待处理\【知识点学习材料】<学科>：<知识点名称>.md` 的本主题独立材料受控区，以及在 `资料库\A2等待处理\知识点学习材料.md` 中新增/去重该主题的 `- [ ] [[【知识点学习材料】<学科>：<知识点名称>]]` 待办双链。**先独立文件后索引，并分别回读**；其他 Canvas/MD/Skill 默认只读，除非用户当次明确要求编辑。只聊天或另指定输出时按用户要求处理。
 13. 本地资料没有命中时要明确说没有命中，不能凭模型记忆假装资料中存在。
 14. 如果讲义 Markdown 标有“待核对 / 原文不清”，回答时必须同步保留该不确定性。
 15. 默认不输出检索算法内部指标，除非用户是在调试 Skill 本身。

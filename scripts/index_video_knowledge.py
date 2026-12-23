@@ -20,8 +20,22 @@ if str(SHARED_SCRIPTS) not in sys.path:
 import index_knowledge as shared  # noqa: E402
 
 
-DEFAULT_ROOT = Path(r"E:\Flix Windows\资料库\视频")
-DEFAULT_DB = Path(r"E:\Flix Windows\_knowledge_search\math-video-knowledge.sqlite3")
+def find_workspace_root() -> Path:
+    import os
+
+    env = os.environ.get("FLIX_WINDOWS_ROOT") or os.environ.get("WORKSPACE_ROOT")
+    if env:
+        return Path(env)
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / ".windsurf" / "skills").is_dir():
+            return parent
+    return Path.cwd()
+
+
+WORKSPACE_ROOT = find_workspace_root()
+DEFAULT_ROOT = WORKSPACE_ROOT / "资料库" / "视频"
+DEFAULT_DB = WORKSPACE_ROOT / "_knowledge_search" / "math-video-knowledge.sqlite3"
 
 WIKI_VIDEO_LINK = re.compile(
     r"!?(?:\[\[)([^\]|#]+\.mp4)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]",
